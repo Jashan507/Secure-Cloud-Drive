@@ -58,10 +58,12 @@ The server sees **only ciphertext.**
 ## 🔐 Security Architecture
 
 ```
-File → Encrypt in Browser → Upload Ciphertext → Store in S3
-            ▲
-            |
-    Password-Derived Key
+Client Browser → AES-GCM Encrypt → Upload to AWS S3 (Ciphertext Only)
+                                   ↓
+                               Cognito Auth
+                                   ↓
+                            IAM-Restricted Access
+
 ```
 
 ✔ Password never leaves device
@@ -126,13 +128,11 @@ Support by ⭐ starring the repo!
 ⭐ → Motivation ++
 ```
 
----
+## 👥 Contributors
+![Contributors](contributors-card.png)
 
-## 🏁 Credits
 
-Built by **Jashan** and **Armaan**
-Security, UI, AWS, Crypto by You ✨
-Guided & assisted by ChatGPT 🤝
 
----
+
+
 
