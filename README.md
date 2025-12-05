@@ -127,12 +127,8 @@ Support by ⭐ starring the repo!
 ```
 ⭐ → Motivation ++
 ```
-
 ## 👥 Contributors
-![Contributors](contributors-card.png)
-
-
-
-
-
-
+| Contributor                               | Responsibilities                                                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **🔐 Jashan** *(Cybersecurity & Encryption)* | Zero-knowledge design • Client-side AES-GCM crypto • Vault lock system • Security architecture • Authentication hardening        |
+| **☁ Armaan** *(Cloud & Deployment)*          | AWS S3 storage integration • IAM permission setup • Cognito configuration • Backend connectivity • Cloud workflow implementation |
