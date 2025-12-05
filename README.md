@@ -1,7 +1,10 @@
 
-# 🔐 Zero-Knowledge Encrypted Cloud Drive
+# 🔐 Zero-Knowledge Encrypted Cloud Drive                                                                     
 
 *A private cloud vault where **only the user** holds the keys.*
+<p align="center">
+  <img src="logo1.gif" width="180px" alt="Secure Cloud Drive Animated Logo"/>
+</p>
 
 ---
 
@@ -83,13 +86,19 @@ Client Browser → AES-GCM Encrypt → Upload to AWS S3 (Ciphertext Only)
 
 ---
 
-## 🔥 Preview UI
 
-*(Add screenshot here)*
+### 🌐 Project Interface Preview
 
-```md
-![UI Screenshot](screenshot.png)
-```
+### 🖥 Dashboard UI  
+<p align="center">
+  <img src="UI Screenshot 2.png" width="90%" alt="Dashboard UI"/>
+</p>
+
+### 📊 Event & Activity Logs  
+<p align="center">
+  <img src="UI Screenshot 3.png" width="90%" alt="Logs UI"/>
+</p>
+
 
 ---
 
