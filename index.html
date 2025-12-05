@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Secure Cloud Drive</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#4F46E5',
+            accent: '#06b6d4'
+          }
+        }
+      }
+    }
+  </script>
+<script src="app-config.local.js"></script>
+<script src="main.js"></script>
+
+  <style>
+    /* tiny helper to animate removal */
+    .fade-out { transition: opacity 200ms ease, transform 200ms ease; opacity: 0; transform: translateY(6px); }
+    .progress-wrap { background: rgba(255,255,255,0.03); border-radius: 6px; overflow: hidden; height: 10px; width: 100%; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg,#06b6d4,#4f46e5); transition: width 120ms linear; }
+    .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); }
+    .file-name { max-width: 320px; display: inline-block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-slate-950/90 border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+          <span class="text-xl">🔐</span>
+        </div>
+        <div>
+          <h1 class="text-lg font-semibold">Secure Cloud Drive</h1>
+          <p id="userStatus" class="text-xs text-slate-400">Not logged in</p>
+        </div>
+      </div>
+
+      <div class="flex items-center">
+        <button id="vaultToggleBtn"
+                class="mr-3 bg-slate-800 text-slate-100 px-3 py-2 rounded-lg text-sm hover:bg-slate-700 transition">
+          Vault Locked
+        </button>
+
+        <button id="authButton"
+                class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-indigo-600 transition shadow-sm text-sm"
+                onclick="handleAuthClick()">
+          Login
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Vault Lock Modal -->
+  <div id="vaultModal" class="fixed inset-0 z-60 flex items-center justify-center bg-black/60 hidden">
+    <div class="w-[92%] max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-lg">
+      <h3 class="text-lg font-semibold text-slate-100 mb-3">Unlock Vault</h3>
+      <p class="text-sm text-slate-400 mb-4">Enter your vault password to encrypt/decrypt files. You can choose to remember it for this browser session only.</p>
+
+      <input id="vaultModalPassword" type="password" placeholder="Vault password"
+             class="w-full mb-3 px-3 py-2 rounded-lg bg-slate-800 text-slate-100 border border-slate-700 focus:outline-none" />
+
+      <div class="flex items-center gap-2 mb-4">
+        <input id="vaultRemember" type="checkbox" class="h-4 w-4 rounded bg-slate-700" />
+        <label for="vaultRemember" class="text-sm text-slate-300">Remember for this session</label>
+      </div>
+
+      <div class="flex items-center justify-end gap-3">
+        <button id="vaultCancelBtn" class="px-4 py-2 rounded-lg text-sm bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700">
+          Cancel
+        </button>
+        <button id="vaultUnlockBtn" class="px-4 py-2 rounded-lg text-sm bg-accent text-slate-900 hover:bg-cyan-400">
+          Unlock
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <main class="max-w-6xl mx-auto px-6 py-8 space-y-8">
+
+    <!-- Intro -->
+    <section class="grid lg:grid-cols-[1.4fr,1fr] gap-6">
+      <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-6">
+        <h2 class="text-2xl font-semibold text-slate-100">Zero-Knowledge Encrypted Cloud Storage</h2>
+        <p class="mt-2 text-slate-400">Files are encrypted locally on your device before upload. Only encrypted data goes to the cloud — you alone hold the keys.</p>
+        <div class="mt-4 flex flex-wrap gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">AES-GCM client-side</span>
+          <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">AWS S3 storage</span>
+          <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Cognito auth</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-5">
+        <h3 class="text-sm text-slate-300 font-semibold mb-3">Vault Status</h3>
+        <p id="vaultHint" class="text-xs text-slate-400">Vault is locked. Unlock to use encryption features.</p>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="grid lg:grid-cols-2 gap-6">
+
+      <!-- Upload Card -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-6">
+        <h3 class="text-lg font-semibold text-slate-100 mb-4">Upload & Encrypt File</h3>
+
+        <!-- Vault Password input as fallback (still present, but vault preferred) -->
+        <label class="text-slate-300 text-sm font-medium">Vault Password (fallback)</label>
+        <input id="vaultPassword" type="password"
+               class="w-full mt-2 mb-4 px-3 py-2 text-sm bg-slate-900 border border-slate-700 rounded-lg focus:outline-none"
+               placeholder="Enter vault password if not unlocked" />
+
+        <!-- Drag & Drop -->
+        <div id="dropZone"
+             class="mt-2 border-2 border-dashed border-slate-700 rounded-xl px-4 py-6 bg-slate-900/30 cursor-pointer flex flex-col items-center justify-center text-center transition hover:border-accent">
+          <p class="text-sm text-slate-300">Drag & drop a file here, or <span class="text-accent font-semibold">browse</span></p>
+          <p id="fileNameLabel" class="mt-2 text-xs text-slate-400">No file selected</p>
+
+          <!-- Hidden file input -->
+          <input id="fileInput" type="file" class="hidden" />
+        </div>
+
+        <div class="mt-5 flex items-center gap-3">
+          <button id="uploadBtn" onclick="handleUpload()"
+                  class="bg-primary text-white px-5 py-2 rounded-lg hover:bg-indigo-600 transition">Encrypt & Upload</button>
+          <p id="statusText" class="text-sm text-slate-400"></p>
+        </div>
+
+        <!-- Upload Progress -->
+        <div id="uploadProgressWrap" class="mt-3 hidden">
+          <div class="progress-wrap">
+            <div id="uploadProgressBar" class="progress-bar"></div>
+          </div>
+          <p id="uploadProgressLabel" class="text-xs text-slate-400 mt-1">0%</p>
+        </div>
+
+      </div>
+
+      <!-- Files List -->
+      <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold">Your Encrypted Files</h3>
+          <span class="text-xs text-slate-400">Per-user view</span>
+        </div>
+
+        <div id="fileList" class="space-y-2">
+          <p id="emptyText" class="text-slate-400 text-sm">No files uploaded yet.</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ========== SCRIPT ========== -->
+ <script>
+
+/* ================== CONFIG ================== */
+/* Values are taken from window.__APP_CONFIG__ (defined in a local file)
+   so no real keys live in the repo. */
+
+const API_BASE       = window.__APP_CONFIG__?.API_BASE       ?? "http://localhost:3000";
+const REDIRECT_URI   = window.__APP_CONFIG__?.REDIRECT_URI   ?? "http://localhost:5500/index.html";
+const COGNITO_DOMAIN = window.__APP_CONFIG__?.COGNITO_DOMAIN ?? "";
+const COGNITO_CLIENT_ID = window.__APP_CONFIG__?.COGNITO_CLIENT_ID ?? "";
+
+const COGNITO_LOGIN_URL =
+  `${COGNITO_DOMAIN}/oauth2/authorize` +
+  `?client_id=${encodeURIComponent(COGNITO_CLIENT_ID)}` +
+  `&response_type=token&scope=openid+email+profile` +
+  `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+
+const COGNITO_LOGOUT_URL =
+  `${COGNITO_DOMAIN}/logout` +
+  `?client_id=${encodeURIComponent(COGNITO_CLIENT_ID)}` +
+  `&logout_uri=${encodeURIComponent(REDIRECT_URI)}`;
+
+/* ========= In-memory Vault & Selected File ========= */
+let vaultPassword = null;
+const SESSION_KEY_VAULT = "vault_pwd_base64";
+let selectedFile = null;
+
+/* ========= AUTH HELPERS ========= */
+function isLoggedIn() {
+  return !!localStorage.getItem("id_token");
+}
+function authHeaders() {
+  const token = localStorage.getItem("id_token");
+  return token ? { "Authorization": "Bearer " + token } : {};
+}
+function parseIdTokenPayload() {
+  const token = localStorage.getItem("id_token");
+  if (!token) return null;
+  try { return JSON.parse(atob(token.split(".")[1])); } catch (e) { return null; }
+}
+
+/* ========= UI: update auth/vault status ========= */
+function updateAuthUI() {
+  const btn = document.getElementById("authButton");
+  const status = document.getElementById("userStatus");
+  const vaultHint = document.getElementById("vaultHint");
+
+  if (isLoggedIn()) {
+    btn.textContent = "Logout";
+    const payload = parseIdTokenPayload();
+    status.textContent = `Signed in as: ${payload?.email ?? "User"}`;
+  } else {
+    btn.textContent = "Login";
+    status.textContent = "Not logged in";
+  }
+
+  const vaultBtn = document.getElementById("vaultToggleBtn");
+  if (vaultPassword) {
+    vaultBtn.textContent = "Vault Unlocked";
+    vaultBtn.classList.remove("bg-slate-800");
+    vaultBtn.classList.add("bg-emerald-600", "text-slate-900");
+    if (vaultHint) vaultHint.textContent = "Vault is unlocked for the session.";
+  } else {
+    vaultBtn.textContent = "Vault Locked";
+    vaultBtn.classList.remove("bg-emerald-600", "text-slate-900");
+    vaultBtn.classList.add("bg-slate-800");
+    if (vaultHint) vaultHint.textContent = "Vault is locked. Unlock to use encryption features.";
+  }
+}
+
+/* ========= Cognito redirect token extraction ========= */
+(function handleCognitoRedirect() {
+  if (window.location.hash && window.location.hash.length > 1) {
+    const params = new URLSearchParams(window.location.hash.substring(1));
+    const id = params.get("id_token");
+    const access = params.get("access_token");
+    if (id) localStorage.setItem("id_token", id);
+    if (access) localStorage.setItem("access_token", access);
+    if (id || access) {
+      // log login event
+      sendLog('login', { provider: 'cognito' });
+    }
+    // clean URL (remove hash)
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+  updateAuthUI();
+})();
+
+/* ========= Drag & Drop ========= */
+function setupDragAndDrop() {
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  const fileNameLabel = document.getElementById('fileNameLabel');
+
+  if (!dropZone || !fileInput) return;
+
+  const prevent = (e) => { e.preventDefault(); e.stopPropagation(); };
+  ['dragenter','dragover','dragleave','drop'].forEach(evt => dropZone.addEventListener(evt, prevent, false));
+
+  ['dragenter','dragover'].forEach(evt => dropZone.addEventListener(evt, () => {
+    dropZone.classList.add('ring-2','ring-accent','bg-slate-900/50');
+  }, false));
+
+  ['dragleave','drop'].forEach(evt => dropZone.addEventListener(evt, () => {
+    dropZone.classList.remove('ring-2','ring-accent','bg-slate-900/50');
+  }, false));
+
+  dropZone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    if (!dt || !dt.files || dt.files.length === 0) return;
+    selectedFile = dt.files[0];
+    fileNameLabel.textContent = selectedFile.name;
+  });
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    selectedFile = fileInput.files[0] || null;
+    fileNameLabel.textContent = selectedFile ? selectedFile.name : 'No file selected';
+  });
+}
+
+/* ========= Vault Lock UI ========= */
+function initVaultLock() {
+  const vaultToggleBtn = document.getElementById('vaultToggleBtn');
+  const vaultModal = document.getElementById('vaultModal');
+  const vaultUnlockBtn = document.getElementById('vaultUnlockBtn');
+  const vaultCancelBtn = document.getElementById('vaultCancelBtn');
+  const vaultRemember = document.getElementById('vaultRemember');
+  const vaultPasswordInput = document.getElementById('vaultModalPassword');
+
+  // load from session
+  const saved = sessionStorage.getItem(SESSION_KEY_VAULT);
+  if (saved) {
+    try { vaultPassword = atob(saved); } catch (e) { vaultPassword = null; }
+  }
+
+  vaultToggleBtn?.addEventListener('click', () => {
+    if (vaultPassword) lockVault(); else showVaultModal();
+  });
+
+  vaultCancelBtn?.addEventListener('click', () => {
+    hideVaultModal();
+    vaultPasswordInput.value = '';
+    vaultRemember.checked = false;
+  });
+
+  vaultUnlockBtn?.addEventListener('click', () => {
+    const pwd = vaultPasswordInput.value;
+    if (!pwd) { alert('Enter your vault password to unlock.'); return; }
+    vaultPassword = pwd;
+    if (vaultRemember.checked) sessionStorage.setItem(SESSION_KEY_VAULT, btoa(pwd));
+    // log vault unlock
+    sendLog('vault_unlock', { remembered: !!vaultRemember.checked });
+    vaultPasswordInput.value = '';
+    vaultRemember.checked = false;
+    hideVaultModal();
+    updateAuthUI();
+  });
+
+  vaultPasswordInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') vaultUnlockBtn.click(); });
+
+  updateAuthUI();
+}
+function showVaultModal() { document.getElementById('vaultModal')?.classList.remove('hidden'); }
+function hideVaultModal() { document.getElementById('vaultModal')?.classList.add('hidden'); }
+function lockVault() { vaultPassword = null; sessionStorage.removeItem(SESSION_KEY_VAULT); updateAuthUI(); }
+function getVaultPasswordOrPrompt() {
+  if (vaultPassword) return vaultPassword;
+  const fallback = document.getElementById('vaultPassword')?.value;
+  if (fallback) return fallback;
+  showVaultModal();
+  return null;
+}
+
+/* ========= Safe AB <-> Base64 helpers (chunked) ========= */
+function abToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000; // 32KB chunks
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const sub = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode.apply(null, sub);
+  }
+  return btoa(binary);
+}
+function base64ToAb(base64) {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+/* ========= Crypto: derive + encrypt/decrypt ========= */
+async function deriveKey(password, salt) {
+  const encoder = new TextEncoder();
+  const passwordKey = await crypto.subtle.importKey('raw', encoder.encode(password), {name: 'PBKDF2'}, false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 50000, hash: 'SHA-256' }, passwordKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt','decrypt']);
+}
+async function encryptFile(fileBuffer, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, fileBuffer);
+  return { salt: abToBase64(salt), iv: abToBase64(iv), data: abToBase64(encrypted) };
+}
+async function decryptFile(encryptedObject, password) {
+  const salt = new Uint8Array(base64ToAb(encryptedObject.salt));
+  const iv = new Uint8Array(base64ToAb(encryptedObject.iv));
+  const data = base64ToAb(encryptedObject.data);
+  const key = await deriveKey(password, salt);
+  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+  return decrypted;
+}
+
+/* ========= Activity Log (frontend helper) ========= */
+async function sendLog(event, details = {}) {
+  try {
+    const token = localStorage.getItem('id_token');
+    await fetch(`${API_BASE}/log`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': 'Bearer ' + token } : {})
+      },
+      body: JSON.stringify({ event, details })
+    });
+  } catch (err) {
+    console.warn('Failed to send log:', err);
+  }
+}
+
+/* ========= File icons & thumbnail ========= */
+function getFileIcon(fileName) {
+  const ext = (fileName.split('.').pop() || '').toLowerCase();
+  const svgs = {
+    pdf: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#0f1724"/><path d="M7 7h6l3 3v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7z" fill="#ef4444"/></svg>`,
+    img: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#061226"/><path d="M4 16l4-5 3 4 5-7 4 7H4z" fill="#10b981"/></svg>`,
+    zip: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#071229"/><path d="M8 7h8v2H8z" fill="#f59e0b"/></svg>`,
+    doc: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#071229"/><path d="M7 7h10v10H7z" fill="#3b82f6"/></svg>`,
+    audio: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#031026"/><path d="M8 9v6h3l4 3V6l-4 3H8z" fill="#8b5cf6"/></svg>`,
+    video: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#031026"/><path d="M7 6v12l10-6L7 6z" fill="#f43f5e"/></svg>`,
+    default: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#071229"/><path d="M7 7h10v10H7z" fill="#9ca3af"/></svg>`
+  };
+  if (['jpg','jpeg','png','gif','webp','svg'].includes(ext)) return svgs.img;
+  if (ext === 'pdf') return svgs.pdf;
+  if (['zip','rar','tar','gz'].includes(ext)) return svgs.zip;
+  if (['doc','docx','odt'].includes(ext)) return svgs.doc;
+  if (['mp3','wav','flac'].includes(ext)) return svgs.audio;
+  if (['mp4','mov','avi','mkv','webm'].includes(ext)) return svgs.video;
+  return svgs.default;
+}
+
+/* ========= Display file row ========= */
+function displayFile(filename, fileId) {
+  const fileList = document.getElementById('fileList');
+  const empty = document.getElementById('emptyText');
+  if (empty) empty.remove();
+
+  const isImage = /\.(jpg|jpeg|png|gif|webp|svg)$/i.test(filename);
+  const iconSvg = getFileIcon(filename);
+  const row = document.createElement('div');
+  row.className = 'file-row flex items-center justify-between py-3 border-b border-slate-800/60 hover:bg-slate-800/40 rounded-lg px-3 transition';
+  row.dataset.fileId = fileId;
+
+  const leftHtml = isImage
+    ? `<div class="h-9 w-9 rounded-lg bg-slate-800 flex items-center justify-center text-lg"><img id="thumb-${fileId}" class="thumb" src="" alt="thumb" /></div>`
+    : `<div class="h-9 w-9 rounded-lg bg-slate-800 flex items-center justify-center text-lg">${iconSvg}</div>`;
+
+  row.innerHTML = `
+    <div class="flex items-center gap-3">
+      ${leftHtml}
+      <div class="flex flex-col">
+        <span class="text-sm font-medium text-slate-100 truncate max-w-xs sm:max-w-sm">${filename}</span>
+        <span class="text-[12px] text-slate-500">Encrypted File</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <button class="text-xs sm:text-sm text-cyan-300 hover:text-cyan-200 hover:underline">Download</button>
+      <button class="text-xs sm:text-sm text-rose-300 hover:text-rose-200 hover:underline">Delete</button>
+    </div>
+  `;
+
+  const [downloadBtn, deleteBtn] = row.querySelectorAll('button');
+  downloadBtn.addEventListener('click', () => handleDownload(fileId, filename));
+  deleteBtn.addEventListener('click', () => handleDelete(fileId, filename, row));
+
+  fileList.appendChild(row);
+
+  if (isImage) {
+    const imgEl = document.getElementById(`thumb-${fileId}`);
+    if (imgEl) tryRenderThumbnail(fileId, imgEl);
+  }
+}
+
+/* ========= Thumbnail rendering (decrypt & preview) ========= */
+async function tryRenderThumbnail(fileId, imgEl) {
+  try {
+    const pwd = vaultPassword || document.getElementById('vaultPassword')?.value;
+    if (!pwd) return;
+    const res = await fetch(`${API_BASE}/files/${encodeURIComponent(fileId)}`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const enc = await res.json();
+    const decrypted = await decryptFile(enc, pwd);
+    const blob = new Blob([decrypted]);
+    const url = URL.createObjectURL(blob);
+    imgEl.src = url;
+    imgEl.onload = () => URL.revokeObjectURL(url);
+  } catch (err) {
+    console.debug('Thumbnail render failed', err);
+  }
+}
+
+/* ========= Load files (per-user) ========= */
+async function loadFiles() {
+  const list = document.getElementById('fileList');
+  const empty = document.getElementById('emptyText');
+  list.querySelectorAll('.file-row').forEach(n => n.remove());
+
+  if (!isLoggedIn()) {
+    if (empty) empty.textContent = 'Login to view your encrypted files.';
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/files`, { headers: authHeaders() });
+    if (res.status === 401) { if (empty) empty.textContent = 'Login to view your encrypted files.'; return; }
+    const data = await res.json();
+    if (!data.files || data.files.length === 0) { if (empty) empty.textContent = 'No files uploaded yet.'; return; }
+    data.files.forEach(f => displayFile(f, f));
+  } catch (err) {
+    console.error('Error loading files:', err);
+    if (empty) empty.textContent = 'Error loading files. Check console.';
+  }
+}
+
+/* ========= Upload (encrypt -> POST /uploadEncrypted) ========= */
+async function handleUpload() {
+  const status = document.getElementById('statusText');
+  const file = selectedFile || document.getElementById('fileInput').files[0];
+
+  const password = getVaultPasswordOrPrompt();
+  if (!password) { status.textContent = 'Enter vault password to continue.'; return; }
+  if (!file) { status.textContent = 'Choose a file first.'; return; }
+
+  status.textContent = 'Encrypting file...';
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const encryptedObj = await encryptFile(buffer, password);
+
+    status.textContent = 'Uploading...';
+
+    // POST to backend (your server.js handles putting to S3)
+    const uploadRes = await fetch(`${API_BASE}/uploadEncrypted`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(localStorage.getItem('id_token') ? { 'Authorization': 'Bearer ' + localStorage.getItem('id_token') } : {})
+      },
+      body: JSON.stringify({ fileName: file.name, encryptedData: encryptedObj })
+    });
+
+    if (!uploadRes.ok) {
+      const text = await uploadRes.text().catch(() => 'no body');
+      console.error('Upload Error:', uploadRes.status, text);
+      status.textContent = 'Upload failed. Check console.';
+      return;
+    }
+
+    const result = await uploadRes.json();
+
+    status.textContent = 'Upload complete!';
+    displayFile(file.name, result.fileId);
+
+    // Activity log
+    sendLog('upload', { fileName: file.name, fileId: result.fileId, size: file.size });
+
+    // reset selected file
+    selectedFile = null;
+    document.getElementById('fileNameLabel').textContent = 'No file selected';
+    document.getElementById('fileInput').value = '';
+
+  } catch (err) {
+    console.error('Upload error:', err);
+    status.textContent = 'Upload failed. Check console.';
+  }
+}
+
+/* ========= Download (decrypt & save) ========= */
+async function handleDownload(fileId, fileName) {
+  const status = document.getElementById('statusText');
+  const password = getVaultPasswordOrPrompt();
+  if (!password) { status.textContent = 'Enter vault password to continue.'; return; }
+
+  status.textContent = 'Downloading...';
+
+  try {
+    const res = await fetch(`${API_BASE}/files/${encodeURIComponent(fileId)}`, { headers: authHeaders() });
+    if (!res.ok) throw new Error('Download failed: ' + res.status);
+    const enc = await res.json();
+    const decryptedBuffer = await decryptFile(enc, password);
+
+    const blob = new Blob([decryptedBuffer]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    status.textContent = 'File decrypted and downloaded.';
+    sendLog('download', { fileName, fileId });
+  } catch (err) {
+    console.error('Download/decrypt error:', err);
+    status.textContent = 'Decryption failed. Wrong password or server error.';
+  }
+}
+
+/* ========= Delete ========= */
+async function handleDelete(fileId, fileName, rowEl) {
+  if (!confirm(`Delete "${fileName}" permanently?`)) return;
+  try {
+    const res = await fetch(`${API_BASE}/files/${encodeURIComponent(fileId)}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error('Delete failed: ' + res.status);
+
+    // log delete
+    sendLog('delete', { fileName, fileId });
+
+    // fade and remove
+    rowEl.classList.add('fade-out');
+    setTimeout(() => rowEl.remove(), 220);
+    setTimeout(() => {
+      if (!document.querySelector('.file-row')) {
+        const p = document.createElement('p'); p.id = 'emptyText'; p.className = 'text-slate-400 text-sm'; p.textContent = 'No files uploaded yet.'; document.getElementById('fileList').appendChild(p);
+      }
+    }, 240);
+  } catch (err) {
+    console.error('Delete error:', err);
+    alert('Failed to delete file. Check console.');
+  }
+}
+
+/* ========= Init ========= */
+window.addEventListener('DOMContentLoaded', () => {
+  setupDragAndDrop();
+  initVaultLock();
+  loadFiles();
+  updateAuthUI();
+});
+
+// refresh when token changes in another tab
+window.addEventListener('storage', (e) => {
+  if (e.key === 'id_token' || e.key === 'access_token') {
+    updateAuthUI();
+    loadFiles();
+  }
+});
+
+/* ========= Auth button handler (exposed to HTML) ========= */
+function handleAuthClick() {
+  if (isLoggedIn()) {
+    sendLog('logout', {});
+    localStorage.removeItem("id_token");
+    localStorage.removeItem("access_token");
+    lockVault();
+    window.location.href = COGNITO_LOGOUT_URL;
+  } else {
+    window.location.href = COGNITO_LOGIN_URL;
+  }
+}
+</script>
+
+</body>
+</html>

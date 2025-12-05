@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Secure Cloud Drive — Sign in</title>
+
+  <!-- Tailwind CDN (dev) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: #fafafa;
+      color: #0f1724;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      margin: 0;
+      padding: 40px 16px;
+    }
+
+    .wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; }
+
+    .card {
+      width:100%;
+      max-width:1000px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 12px 36px rgba(15,23,36,0.06);
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width:900px) {
+      .card { grid-template-columns: 1fr; padding:20px; }
+    }
+
+    .brand {
+      display:flex;
+      gap:14px;
+      align-items:center;
+      margin-bottom:8px;
+    }
+
+    .logo {
+      width:64px;
+      height:64px;
+      border-radius:12px;
+      overflow:hidden;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      background:white;
+      box-shadow: 0 8px 24px rgba(15,23,36,0.04);
+    }
+
+    .title {
+      font-weight:700;
+      font-size:1.35rem;
+      margin:0;
+    }
+
+    .sub {
+      margin:4px 0 0 0;
+      color:#6b7280;
+      font-size:0.95rem;
+    }
+
+    .lead {
+      color:#374151;
+      margin-top:18px;
+      line-height:1.6;
+    }
+
+    .cta-row {
+      margin-top:20px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(90deg,#4f46e5,#06b6d4);
+      color: #fff;
+      padding:10px 18px;
+      border-radius:10px;
+      font-weight:700;
+      border:0;
+      cursor:pointer;
+      box-shadow: 0 10px 28px rgba(79,70,229,0.12);
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      border-radius:10px;
+      padding:9px 14px;
+      color: #111827;
+      border: 0;
+      cursor:pointer;
+    }
+
+    .info-box {
+      background: linear-gradient(180deg, #f8feff 0%, #f2f9f5 100%);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+      border: 1px solid rgba(2,6,23,0.03);
+    }
+
+    .info-title {
+      font-weight:600;
+      margin-bottom:8px;
+      color:#0f1724;
+    }
+
+    .info-list {
+      color:#4b5563;
+      line-height:1.6;
+      font-size:0.95rem;
+      margin:0;
+    }
+
+    .footer-note {
+      margin-top:18px;
+      color:#9ca3af;
+      font-size:0.9rem;
+      text-align:center;
+    }
+
+    /* small visual polish */
+    .card.fade { transform-origin:center; animation: lift 420ms ease both; }
+    @keyframes lift { from { opacity: 0; transform: translateY(6px) } to { opacity:1; transform:none } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <main class="card fade" role="main" aria-labelledby="heading">
+
+      <!-- Left column -->
+      <section>
+        <div class="brand">
+          <div class="logo" aria-hidden>
+           <img src="logo.png" alt="Secure Cloud Drive logo"
+     style="width:100%;height:100%;object-fit:cover"/>
+
+          </div>
+
+          <div>
+            <h1 id="heading" class="title">Secure Cloud Drive</h1>
+            <p class="sub">Zero-knowledge encrypted storage — your files, your keys.</p>
+          </div>
+        </div>
+
+        <p class="lead">
+          Securely store files with client-side AES-GCM encryption. Files are encrypted in your browser before upload; only you can decrypt them. Sign in to continue.
+        </p>
+
+        <div class="cta-row" role="region" aria-label="Primary actions">
+          <button id="loginBtn" class="btn-primary" aria-label="Sign in to Secure Cloud Drive">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden style="transform:translateY(-1px)"><path d="M12 3v12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10l7-7 7 7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Login
+          </button>
+
+          <button id="aboutBtn" class="btn-secondary" aria-label="About this project">About</button>
+        </div>
+
+        <p class="footer-note">Built by Jashan • For demo & hackathon purposes</p>
+      </section>
+
+      <!-- Right column -->
+      <aside>
+        <div class="info-box" role="complementary" aria-label="Why encrypted cloud">
+          <div class="info-title">Why encrypted cloud?</div>
+          <ul class="info-list">
+            <li>• Client-side encryption — zero knowledge</li>
+            <li>• Per-user vaults with MFA-ready design</li>
+            <li>• Easy sharing, activity logs, and recovery</li>
+          </ul>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <script>
+    // Cognito config - MUST match your App client callback URL exactly
+    const COGNITO_DOMAIN = window.__APP_CONFIG__?.COGNITO_DOMAIN ?? "";
+const COGNITO_CLIENT_ID = window.__APP_CONFIG__?.COGNITO_CLIENT_ID ?? "";
+
+const COGNITO_LOGIN_URL =
+  `${COGNITO_DOMAIN}/oauth2/authorize` +
+  `?client_id=${encodeURIComponent(COGNITO_CLIENT_ID)}` +
+  `&response_type=token&scope=openid+email+profile` +
+  `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+
+    // Wire buttons
+    document.getElementById('loginBtn').addEventListener('click', () => {
+      try { localStorage.removeItem('id_token'); localStorage.removeItem('access_token'); } catch(e){}
+      window.location.assign(LOGIN_URL);
+    });
+
+    // Simple About dialog (keeps page minimal)
+    document.getElementById('aboutBtn').addEventListener('click', () => {
+      alert('Secure Cloud Drive — demo project for learning. Client-side encryption, per-user vaults, activity logs.');
+    });
+
+    // keyboard accessibility
+    document.getElementById('loginBtn').addEventListener('keyup', (e) => { if (e.key === 'Enter') window.location.assign(LOGIN_URL); });
+  </script>
+</body>
+</html>
