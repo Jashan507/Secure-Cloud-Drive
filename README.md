@@ -1,7 +1,7 @@
 
 # 🔐 Zero-Knowledge Encrypted Cloud Drive                                                                     
 
-*A private cloud vault where **only the user** holds the keys.*
+*A private cloud vault where **only the user** holds the key.*
 <p align="center">
   <img src="logo1.gif" width="180px" alt="Secure Cloud Drive Animated Logo"/>
 </p>
